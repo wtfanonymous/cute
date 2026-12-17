@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Code Diamond Ring</title>
+<meta name="claude:search" content="A rotating 3D diamond ring drawn with code characters, like ASCII art. Drag to rotate and tilt, pinch or scroll to zoom, tap to pause.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;background:#050505}
+canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+h1{position:fixed;top:0;left:0;right:0;margin:0;padding:calc(env(safe-area-inset-top,0px) + 28px) 16px 0;text-align:center;font:bold clamp(22px,7vw,44px) Consolas,Menlo,monospace;color:#eee;text-shadow:0 0 14px #9cf;pointer-events:none}
+</style>
+</head>
+<body>
+<h1>ring for u mahhh bbg</h1>
+<canvas id="c" aria-label="Rotating diamond ring made of code characters. Drag to rotate, pinch or scroll to zoom, tap to pause."></canvas>
+<script>
+const TAU=Math.PI*2,pts=[];
+const add=(p,n,gem)=>pts.push([...p,...n,gem]);
+// band
+for(let i=0;i<420;i++)for(let j=0;j<34;j++){
+  const t=i/420*TAU,v=j/34*TAU,n=[Math.sin(t)*Math.cos(v),Math.cos(t)*Math.cos(v),Math.sin(v)];
+  add([Math.sin(t)+.085*n[0],Math.cos(t)+.085*n[1],.098*n[2]],n,0);
+}
+// diamond
+const R=.48,cy=1.105,gy=cy+.86*R,ty=gy+.33*R;
+const ring=(r,y,o)=>[...Array(8)].map((_,i)=>[r*Math.cos((i+o)*TAU/8),y,r*Math.sin((i+o)*TAU/8)]);
+function tri(a,b,c){
+  const u=b.map((x,k)=>x-a[k]),w=c.map((x,k)=>x-a[k]);
+  let n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];
+  const l=Math.hypot(...n),m=a.map((x,k)=>(x+b[k]+c[k])/3);
+  const s=(n[0]*m[0]+n[1]*(m[1]-gy)+n[2]*m[2])<0?-1:1;
+  n=n.map(x=>s*x/l);
+  for(let i=0;i<=22;i++)for(let j=0;j<=22-i;j++){
+    const k=22-i-j;
+    add(a.map((x,d)=>(x*i+b[d]*j+c[d]*k)/22),n,Math.min(i,j,k)<1?2:1);
+  }
+}
+const T=ring(.56*R,ty,0),G=ring(R,gy,.5),C=[0,cy,0];
+for(let i=0;i<8;i++){
+  const j=(i+1)%8,h=(i+7)%8;
+  tri([0,ty,0],T[i],T[j]);tri(T[i],G[h],G[i]);tri(T[i],G[i],T[j]);tri(G[h],G[i],C);
+}
+// prongs
+for(let p=0;p<4;p++){
+  const a=TAU*(p+.5)/4;
+  for(let i=0;i<=60;i++)for(let j=0;j<12;j++){
+    const t=i/60,v=j/12*TAU,r=.05+t*.36+Math.sin(t*Math.PI)*.12,y=1.03+t*(gy+.07-1.03);
+    const n=[Math.cos(a+v),0,Math.sin(a+v)];
+    add([r*Math.cos(a)+.035*n[0],y,r*Math.sin(a)+.035*n[2]],n,0);
+  }
+}
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+const words='tau*cos[]sin{}def{}np[]01()=+;';
+let W,H,cw=6,ch=9,cols,rows,depth,lum,kind;
+function size(){
+  const d=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;
+  cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);
+  cols=Math.ceil(W/cw);rows=Math.ceil(H/ch);
+  depth=new Float32Array(cols*rows);lum=new Float32Array(cols*rows);kind=new Uint8Array(cols*rows);
+}
+addEventListener('resize',size);size();
+let angle=.14,last=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+cv.onpointerdown=e=>{
+  cv.setPointerCapture(e.pointerId);
+  if(!fingers.size)moved=0;
+  fingers.set(e.pointerId,[e.clientX,e.clientY]);
+  if(fingers.size==2){gap=spread();moved=99;}
+};
+cv.onpointermove=e=>{
+  const p=fingers.get(e.pointerId);if(!p)return;
+  const dx=e.clientX-p[0],dy=e.clientY-p[1];
+  fingers.set(e.pointerId,[e.clientX,e.clientY]);
+  moved+=Math.abs(dx)+Math.abs(dy);
+  if(fingers.size==1){angle+=dx*.01;tx=Math.max(-1.4,Math.min(1.4,tx+dy*.01));}
+  else if(fingers.size==2){const s=spread();if(gap)zoomBy(s/gap);gap=s;}
+};
+cv.onpointerup=e=>{fingers.delete(e.pointerId);if(!fingers.size&&moved<8)paused=!paused;};
+cv.onpointercancel=e=>fingers.delete(e.pointerId);
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(-e.deltaY*.001));},{passive:false});
+const L=[-.41,.73,.56],tz=-.1;
+let tx=.28,zoom=1,moved=0,gap=0;
+const fingers=new Map();
+const zoomBy=k=>zoom=Math.max(.5,Math.min(3,zoom*k));
+const spread=()=>{const [a,b]=[...fingers.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
+function rot(x,y,z){
+  const c=Math.cos(angle),s=Math.sin(angle);
+  [x,z]=[x*c+z*s,-x*s+z*c];
+  [y,z]=[y*Math.cos(tx)-z*Math.sin(tx),y*Math.sin(tx)+z*Math.cos(tx)];
+  return [x*Math.cos(tz)-y*Math.sin(tz),x*Math.sin(tz)+y*Math.cos(tz),z];
+}
+function frame(now){
+  if(!paused&&!fingers.size)angle+=Math.min(now-last,100)/1000*.7;
+  last=now;
+  depth.fill(-99);
+  const S=Math.min(W/2.6,H/3.4)*zoom;
+  for(const p of pts){
+    const [x,y,z]=rot(p[0],p[1],p[2]),n=rot(p[3],p[4],p[5]);
+    const f=14/(14-z);
+    const col=(W/2+x*S*f)/cw|0,row=(H/2-(y-.48)*S*f)/ch|0;
+    if(col<0||row<0||col>=cols||row>=rows)continue;
+    const i=row*cols+col;
+    if(z<=depth[i])continue;
+    depth[i]=z;
+    const d=Math.max(0,n[0]*L[0]+n[1]*L[1]+n[2]*L[2]);
+    let l=.16+.55*d+.5*d**30;
+    if(p[6]){
+      l=.25+.75*Math.abs(Math.sin(n[0]*7+n[1]*5+angle*2))**3;
+      if(p[6]==2)l+=.35;
+    }
+    lum[i]=Math.min(1,l);kind[i]=p[6];
+  }
+  g.fillStyle='#050505';g.fillRect(0,0,W,H);
+  g.font='bold 9px Consolas,Menlo,monospace';g.textBaseline='top';
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    const i=r*cols+c;
+    if(depth[i]<-90)continue;
+    const v=lum[i]*255|0;
+    g.fillStyle=kind[i]?`rgb(${v*.9|0},${v*.96|0},${v})`:`rgb(${v},${v},${v})`;
+    g.fillText(words[(c+5*r)%words.length],c*cw,r*ch);
+  }
+  g.fillStyle='#777';g.font='13px monospace';
+  g.fillText('drag · pinch/scroll · tap',20,H-36);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
